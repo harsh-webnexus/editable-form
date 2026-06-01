@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import {
-  Search,
   User,
   Mail,
   Phone,
@@ -11,6 +10,8 @@ import {
   Save,
 } from "lucide-react";
 
+import { useParams } from "react-router-dom";
+
 interface UserData {
   tracking_id: string;
   name: string;
@@ -18,19 +19,21 @@ interface UserData {
   phone: string;
   qualification: string;
 }
+
 interface InputFieldProps {
   icon: React.ReactNode;
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
 }
+
 function App() {
 
-  const [search, setSearch] = useState("");
+  const { trackingId } = useParams();
+
+  
 
   const [loading, setLoading] = useState(false);
-
-  const [suggestions, setSuggestions] = useState<UserData[]>([]);
 
   const [form, setForm] = useState<UserData>({
     tracking_id: "",
@@ -40,50 +43,38 @@ function App() {
     qualification: "",
   });
 
-  // LIVE SEARCH
+  // FETCH USER USING URL
   useEffect(() => {
 
-    const fetchSuggestions = async () => {
+    const fetchUser = async () => {
 
       try {
 
-        if (!search.trim()) {
+        if (!trackingId) return;
 
-          setSuggestions([]);
-          return;
-        }
+        setLoading(true);
 
         const response = await axios.get(
-          `http://localhost:5000/search?query=${search}`
+          `http://localhost:5000/user/${trackingId}`
         );
 
-        setSuggestions(response.data);
+        setForm(response.data);
 
       } catch (error) {
 
         console.log(error);
+
+        alert("User not found");
+
+      } finally {
+
+        setLoading(false);
       }
     };
 
-    const timeout = setTimeout(() => {
-      fetchSuggestions();
-    }, 300);
+    fetchUser();
 
-    return () => clearTimeout(timeout);
-
-  }, [search]);
-
-  // SELECT USER
-  const selectUser = (user: UserData) => {
-
-    setForm(user);
-
-    // CLEAR SEARCH FIELD
-    setSearch("");
-
-    // HIDE DROPDOWN
-    setSuggestions([]);
-  };
+  }, [trackingId]);
 
   // UPDATE USER
   const updateUser = async () => {
@@ -104,7 +95,17 @@ function App() {
 
       alert("User updated successfully");
 
-      resetForm();
+      // CLEAR FORM AFTER SAVE
+      setForm({
+        tracking_id: "",
+        name: "",
+        email: "",
+        phone: "",
+        qualification: "",
+      });
+
+      window.location.href =
+      "https://docs.google.com/spreadsheets/d/16monZ9hmK5UlTd8N8NLCHPjmrE5kqkfEDvTJXJbh6Lg/edit?gid=0#gid=0";
 
     } catch (error) {
 
@@ -121,10 +122,6 @@ function App() {
   // RESET FORM
   const resetForm = () => {
 
-    setSearch("");
-
-    setSuggestions([]);
-
     setForm({
       tracking_id: "",
       name: "",
@@ -138,8 +135,8 @@ function App() {
 
     <div style={pageStyle}>
 
-      {/* BACKGROUND GLOW */}
       <div style={glow1}></div>
+
       <div style={glow2}></div>
 
       <div style={cardStyle}>
@@ -152,90 +149,20 @@ function App() {
           </div>
 
           <div>
+
             <h1 style={titleStyle}>
               User Management
             </h1>
 
             <p style={subtitleStyle}>
-              Search and edit user details instantly
+              Edit user details instantly
             </p>
+
           </div>
 
         </div>
 
-        {/* SEARCH FIELD */}
-        <div style={{ position: "relative" }}>
-
-          <div style={inputWrapper}>
-
-            <Search size={18} color="#6b7280" />
-
-            <input
-              type="text"
-              placeholder="Search by name, email, phone or tracking ID..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={modernInput}
-            />
-
-          </div>
-
-          {/* MODERN DROPDOWN */}
-          {suggestions.length > 0 && (
-
-            <div style={dropdownStyle}>
-
-              {suggestions.map((user, index) => (
-
-                <div
-                  key={index}
-                  onClick={() => selectUser(user)}
-                  style={dropdownItem}
-                >
-
-                  {/* LEFT */}
-                  <div style={dropdownLeft}>
-
-                    <div style={avatarStyle}>
-                      {user.name.charAt(0)}
-                    </div>
-
-                    <div>
-
-                      <div style={dropdownName}>
-                        {user.name}
-                      </div>
-
-                      <div style={dropdownPhone}>
-                        {user.phone}
-                      </div>
-
-                    </div>
-
-                  </div>
-
-                  {/* RIGHT */}
-                  <div style={dropdownRight}>
-
-                    <div style={dropdownEmail}>
-                      {user.email}
-                    </div>
-
-                    <div style={dropdownQualification}>
-                      {user.qualification}
-                    </div>
-
-                  </div>
-
-                </div>
-              ))}
-
-            </div>
-          )}
-
-        </div>
-
-        {/* FORM FIELDS */}
+        {/* FORM */}
         <div style={formGrid}>
 
           <InputField
@@ -286,13 +213,13 @@ function App() {
             }
           />
 
+          {/* TRACKING ID */}
           <div style={trackingWrapper}>
 
             <Hash size={18} color="#6b7280" />
 
             <input
               type="text"
-              placeholder="Tracking ID"
               value={form.tracking_id}
               readOnly
               style={{
@@ -323,6 +250,7 @@ function App() {
           <button
             onClick={updateUser}
             style={saveButton}
+            disabled={loading}
           >
 
             <Save size={17} />
@@ -339,7 +267,7 @@ function App() {
   );
 }
 
-// REUSABLE INPUT
+// REUSABLE INPUT FIELD
 function InputField({
   icon,
   placeholder,
@@ -374,8 +302,7 @@ const pageStyle: React.CSSProperties = {
   display: "flex",
   justifyContent: "center",
   alignItems: "center",
-  background:
-    "linear-gradient(135deg, #eef2ff 0%, #f8fafc 100%)",
+  background: "linear-gradient(135deg, #eef2ff 0%, #f8fafc 100%)",
   position: "relative",
   overflow: "hidden",
   padding: "20px",
@@ -429,8 +356,7 @@ const iconWrapper: React.CSSProperties = {
   width: "58px",
   height: "58px",
   borderRadius: "18px",
-  background:
-    "linear-gradient(135deg, #6366f1, #8b5cf6)",
+  background: "linear-gradient(135deg, #6366f1, #8b5cf6)",
   display: "flex",
   justifyContent: "center",
   alignItems: "center",
@@ -458,7 +384,6 @@ const inputWrapper: React.CSSProperties = {
   borderRadius: "16px",
   padding: "0 16px",
   height: "58px",
-  transition: "0.2s",
 };
 
 const modernInput: React.CSSProperties = {
@@ -468,76 +393,6 @@ const modernInput: React.CSSProperties = {
   background: "transparent",
   fontSize: "15px",
   color: "#111827",
-};
-
-const dropdownStyle: React.CSSProperties = {
-  position: "absolute",
-  top: "68px",
-  left: 0,
-  right: 0,
-  background: "rgba(255,255,255,0.96)",
-  backdropFilter: "blur(14px)",
-  border: "1px solid #e5e7eb",
-  borderRadius: "18px",
-  overflow: "hidden",
-  zIndex: 9999,
-  boxShadow: "0 20px 40px rgba(0,0,0,0.12)",
-  maxHeight: "280px",
-  overflowY: "auto",
-};
-
-const dropdownItem: React.CSSProperties = {
-  padding: "16px 18px",
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  cursor: "pointer",
-  borderBottom: "1px solid #f3f4f6",
-};
-
-const dropdownLeft: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: "14px",
-};
-
-const avatarStyle: React.CSSProperties = {
-  width: "42px",
-  height: "42px",
-  borderRadius: "50%",
-  background:
-    "linear-gradient(135deg, #6366f1, #8b5cf6)",
-  color: "white",
-  display: "flex",
-  justifyContent: "center",
-  alignItems: "center",
-  fontWeight: 700,
-};
-
-const dropdownRight: React.CSSProperties = {
-  textAlign: "right",
-};
-
-const dropdownName: React.CSSProperties = {
-  fontWeight: 600,
-  color: "#111827",
-};
-
-const dropdownPhone: React.CSSProperties = {
-  fontSize: "12px",
-  color: "#6b7280",
-  marginTop: "3px",
-};
-
-const dropdownEmail: React.CSSProperties = {
-  fontSize: "13px",
-  color: "#374151",
-};
-
-const dropdownQualification: React.CSSProperties = {
-  fontSize: "12px",
-  color: "#9ca3af",
-  marginTop: "3px",
 };
 
 const formGrid: React.CSSProperties = {
@@ -568,8 +423,7 @@ const saveButton: React.CSSProperties = {
   height: "56px",
   border: "none",
   borderRadius: "16px",
-  background:
-    "linear-gradient(135deg, #10b981, #059669)",
+  background: "linear-gradient(135deg, #10b981, #059669)",
   color: "white",
   fontSize: "15px",
   fontWeight: 600,

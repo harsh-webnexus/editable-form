@@ -97,7 +97,56 @@ app.get("/search", async (req, res) => {
     });
   }
 });
+// GET SINGLE USER BY TRACKING ID
+// GET SINGLE USER
+app.get("/user/:trackingId", async (req, res) => {
 
+  try {
+
+    const trackingId = req.params.trackingId;
+
+    const response =
+      await sheets.spreadsheets.values.get({
+        spreadsheetId: SPREADSHEET_ID,
+        range: `${SHEET_NAME}!A:E`,
+      });
+
+    const rows = response.data.values || [];
+
+    const dataRows = rows.slice(1);
+
+    const user = dataRows.find(
+      (row) =>
+        row[4]
+          ?.trim()
+          .toLowerCase() ===
+        trackingId.trim().toLowerCase()
+    );
+
+    if (!user) {
+
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    res.json({
+      name: user[0] || "",
+      email: user[1] || "",
+      phone: user[2] || "",
+      qualification: user[3] || "",
+      tracking_id: user[4] || "",
+    });
+
+  } catch (error) {
+
+    console.log(error);
+
+    res.status(500).json({
+      message: "Server Error",
+    });
+  }
+});
 // UPDATE USER
 app.put("/user/:trackingId", async (req, res) => {
 
